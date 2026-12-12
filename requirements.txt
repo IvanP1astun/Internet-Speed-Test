@@ -1,0 +1,5 @@
+speedtest-cli
+pandas
+matplotlib
+PyQt5
+requests

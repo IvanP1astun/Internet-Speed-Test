@@ -4,14 +4,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
-from datetime import datetime, timedelta
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
-import sqlite3
 import time
 import requests
-import threading
+
+from speed_db import SpeedDatabase
 
 plt.style.use('seaborn-v0_8-darkgrid')
 
@@ -35,12 +34,12 @@ class ImprovedSpeedTestWorker(QThread):
             requests.get("http://1.1.1.1", timeout=5)
             requests.get("http://8.8.8.8", timeout=5)
             return True
-        except:
+        except Exception:
             try:
                 # Попытка через Google
                 requests.get("http://www.google.com", timeout=5)
                 return True
-            except:
+            except Exception:
                 return False
     
     def get_available_servers(self):
@@ -308,56 +307,13 @@ class SpeedometerWidget(QWidget):
 class EnhancedMainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.db = self.DatabaseManager()
+        self.db = SpeedDatabase()
         self.init_ui()
         self.test_in_progress = False
         self.load_data()
         
         # Автоматический тест при запуске (опционально)
         # QTimer.singleShot(1000, self.run_speed_test)
-    
-    class DatabaseManager:
-        def __init__(self):
-            self.db_file = "internet_speed_enhanced.db"
-            self.init_db()
-        
-        def init_db(self):
-            conn = sqlite3.connect(self.db_file)
-            cursor = conn.cursor()
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS tests (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp DATETIME,
-                    ping REAL,
-                    download REAL,
-                    upload REAL,
-                    server_name TEXT,
-                    server_country TEXT,
-                    success INTEGER DEFAULT 1
-                )
-            ''')
-            conn.commit()
-            conn.close()
-        
-        def save_test(self, ping, download, upload, server_name="", server_country="", success=True):
-            conn = sqlite3.connect(self.db_file)
-            cursor = conn.cursor()
-            cursor.execute('''
-                INSERT INTO tests (timestamp, ping, download, upload, server_name, server_country, success)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (datetime.now(), ping, download, upload, server_name, server_country, 1 if success else 0))
-            conn.commit()
-            conn.close()
-        
-        def get_tests(self, days=None):
-            conn = sqlite3.connect(self.db_file)
-            query = "SELECT * FROM tests WHERE success = 1 ORDER BY timestamp DESC"
-            if days:
-                cutoff = datetime.now() - timedelta(days=days)
-                query = f"SELECT * FROM tests WHERE success = 1 AND timestamp >= '{cutoff}' ORDER BY timestamp DESC"
-            df = pd.read_sql_query(query, conn)
-            conn.close()
-            return df
     
     def init_ui(self):
         self.setWindowTitle("🌐 Internet Speed Monitor Pro v2.0")
@@ -454,7 +410,7 @@ class EnhancedMainWindow(QMainWindow):
             else:
                 self.network_status.setText("🌐 Сеть: Проблемы")
                 self.network_status.setStyleSheet("color: orange; font-weight: bold;")
-        except:
+        except Exception:
             self.network_status.setText("🌐 Сеть: Оффлайн")
             self.network_status.setStyleSheet("color: red; font-weight: bold;")
         
